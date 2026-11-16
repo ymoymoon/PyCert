@@ -6,6 +6,10 @@
 (generate_opam_files true)
 
 (license MIT)
+(authors "Yoshihiro Imai")
+(maintainers "Yoshihiro Imai")
+(source
+ (github proof-ninja/PyCert))
 
 (package
  (name rocq-pycert)

@@ -1,0 +1,4 @@
+(rocq.theory
+ (name PyCert)
+ (package rocq-pycert)
+ (theories Stdlib))

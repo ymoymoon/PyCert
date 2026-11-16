@@ -1,0 +1,7 @@
+# For editors (Proof General etc.). dune puts the compiled .vo files in
+# _build/default/theories, so keep `dune build` (or `dune build -w`) running.
+-Q _build/default/theories PyCert
+
+theories/Common.v
+theories/Python.v
+theories/PythonSem.v

@@ -10,31 +10,47 @@ semantics yet**.
 
 ## The subset
 
-Each AST node corresponds to one Python construct.
+Each constructor is named after the node of Python's `ast` module (`Name`, `Tuple`,
+`Subscript`, `Compare`, `IfExp`, `Call`, `Lambda`), except `PyRaise` and `PyLetRec`, which have
+no single `ast` node (see below).
 
-| AST (`Python.v`)                  | Python                                |
-|-----------------------------------|---------------------------------------|
-| `PyName x` / `PyNone` / `PyInt n` | `x` / `None` / integer literal        |
-| `PyCon tag [a1; ...; an]`         | `("tag", a1, ..., an)`                |
-| `PyField e i` (`i >= 1`)          | `e[i]`                                |
-| `PyCall f a`                      | `f(a)`                                |
-| `PyAssign x e`                    | `x = e`                               |
-| `PyDefs [PyDef f x body; ...]`    | consecutive `def f(x): ...`           |
-| `PyIfCon e tag t f`               | `if e[0] == "tag": t` / `else: f`     |
-| `PyReturn e` / `PyRaise msg`      | `return e` / `raise Exception("msg")` |
+Expressions (`pyexpr`):
 
-No `lambda` (closures are hoisted into `def`), one argument per function and call, data as
-tagged tuples, and consecutive `def`s form a recursive group.
+| AST (`Python.v`)                          | Python (`ast` node)                                     |
+|-------------------------------------------|---------------------------------------------------------|
+| `PyName x`                                | `x` (`Name`)                                            |
+| `PyNone` / `PyInt n` / `PyStr s`          | `None` / integer / string literal (`Constant`)          |
+| `PyTuple [e1; ...; en]`                   | `(e1, ..., en)` (`Tuple`)                               |
+| `PySubscript e idx`                       | `e[idx]` (`Subscript`)                                  |
+| `PyCompare l PyEq r`                      | `l == r` (`Compare`, one comparison)                    |
+| `PyCall f a`                              | `f(a)` (`Call`, one argument)                           |
+| `PyLambda x body`                         | `(lambda x: body)` (`Lambda`, one parameter)            |
+| `PyIfExp test body orelse`                | `(body if test else orelse)` (`IfExp`)                  |
+| `PyName PyRuntimeRaise` (called as `PyCall`) | `raise_(m)`, a helper defined at the top of the output (`raise` is a statement, not an expression) |
+| `PyLetRec [PyDef f x body; ...] i`        | `(lambda: ((f := lambda x: body), ...)[i])()` (several nodes: `Call`, `Lambda`, `Subscript`, `Tuple`, `NamedExpr`) |
+
+Statements (`pystmt`, top level only): `PyAssign x e` is `x = e`, and `PyDefs [PyDef f x body; ...]`
+is a group of mutually recursive global functions, `f = lambda x: body`.
+
+Everything that computes a value is an **expression**. A `let` is `(lambda x: body)(value)`.
+There is one argument per function and call, and data are tagged tuples.
 
 ## Semantics
 
 Big-step, call-by-value, left-to-right (`PythonSem.v`). Environments are immutable
-association lists; a `def` group is a recursive closure group. Errors come only from `raise`;
-ill-typed operations such as `e[0]` on an integer have no rule (stuck).
+association lists; a `lambda` captures the environment where it is created, and a group of
+recursive functions (`PyLetRec`, `PyDefs`) is a recursive closure group. Errors come only from
+`PyRaise`; ill-typed operations such as `e[0]` on an integer have no rule (stuck).
 
-This is a simplified model of Python's scoping. It agrees with Python only if no variable is
-assigned twice on one execution path and every variable is defined before use. These
-conditions are not yet formalized. Divergence and Python's recursion limit are not modeled.
+This is a simplified model of Python's scoping. It agrees with Python only if every variable is
+defined before use, and an inner binding of a name is never used to refer to an outer variable
+of the same name (the translation in rocq-python-plugin names variables by nesting depth, so
+the same name is rebound only in inner scopes). A group of recursive functions (`PyLetRec`) is
+printed inside an immediately called lambda, so its names stay local. These conditions are not
+yet formalized. Divergence and Python's recursion limit are not modeled.
+
+Python limits the nesting depth of one expression (about 200 levels, measured on 3.9, 3.14 and
+3.15), so a very deeply nested expression cannot be compiled.
 
 ## Layout
 

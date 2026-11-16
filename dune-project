@@ -1,6 +1,8 @@
 (lang dune 3.21)
 (using rocq 0.11)
 
+(name rocq-pycert)
+
 (generate_opam_files true)
 
 (license MIT)
